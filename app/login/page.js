@@ -39,9 +39,11 @@ export default function Login() {
 
   return (
     <>
-      <header>
+      <header className="page-head">
+        <div>
         <h1 className="title">{mode === "masuk" ? "Masuk sebagai admin" : "Buat akun admin"}</h1>
         <p className="lead">Admin bisa memberi nama sampel, mengubah kalibrasi, mengelola database madu, dan memakai Tanya AI. Tanpa masuk, dashboard tetap bisa dilihat.</p>
+        </div>
       </header>
 
       {user && (
@@ -50,7 +52,7 @@ export default function Login() {
         </div>
       )}
 
-      <form className="card" onSubmit={submit} style={{ maxWidth: 440, display: "flex", flexDirection: "column", gap: 16 }}>
+      <form className="glass card" onSubmit={submit} style={{ maxWidth: 460, borderRadius: 28, display: "flex", flexDirection: "column", gap: 16 }}>
         <label className="field">Email
           <input className="input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
@@ -59,8 +61,8 @@ export default function Login() {
         </label>
         {err && <div className="error" role="alert">{err}</div>}
         {msg && <div className="notice" role="status">{msg}</div>}
-        <button className="btn btn-dark" disabled={busy}>{mode === "masuk" ? "Masuk" : "Buat akun"}</button>
-        <button type="button" className="link-btn" style={{ color: "#1F4F99", fontSize: 14 }} onClick={() => setMode(mode === "masuk" ? "daftar" : "masuk")}>
+        <button className="btn btn-honey" disabled={busy}>{mode === "masuk" ? "Masuk" : "Buat akun"}</button>
+        <button type="button" className="link-btn" style={{ color: "#FFD58A", fontSize: 14 }} onClick={() => setMode(mode === "masuk" ? "daftar" : "masuk")}>
           {mode === "masuk" ? "Belum punya akun? Buat akun" : "Sudah punya akun? Masuk"}
         </button>
       </form>

@@ -4,31 +4,51 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { supabase, DEVICE_ID } from "@/lib/supabase";
 import { useAuth } from "@/components/Shell";
+import HoneyCell from "@/components/HoneyCell";
 import CurveChart from "@/components/CurveChart";
-import { CATEGORY, CATEGORY_TITLE, num, pct, time, longDate, startOfTodayWIB } from "@/lib/format";
+import { CATEGORY, num, pct, time, longDate, startOfTodayWIB } from "@/lib/format";
 
-function summary(today) {
-  if (today.length === 0) return "Belum ada pengujian hari ini. Celupkan probe ke sampel dan tekan tombol MULAI di alat.";
-  const asli = today.filter((m) => m.category === "ASLI");
-  const camp = today.filter((m) => m.category === "CAMPURAN");
-  const tdk = today.filter((m) => m.category === "TIDAK_DIKENALI");
-  const parts = [`Hari ini ada ${today.length} pengujian.`];
-  if (asli.length) parts.push(`${asli.length} sampel terbaca madu asli (${asli.map((m) => m.sample_name).slice(0, 3).join(", ")}).`);
-  if (camp.length)
-    parts.push(
-      `${camp.length} sampel terbaca campuran, dengan kemurnian ${camp
-        .slice(0, 3)
-        .map((m) => `${m.sample_name} ${pct(m.purity_pct)}`)
-        .join(", ")}.`
-    );
-  if (tdk.length) parts.push(`${tdk.length} sampel berada di luar jangkauan kurva, jadi alat tidak menilai kemurniannya dan menyarankan uji laboratorium.`);
-  return parts.join(" ");
+function verdict(m, refG) {
+  if (!m) return "";
+  switch (m.category) {
+    case "ASLI": {
+      const diff = refG && m.g25_us ? Math.abs((m.g25_us - refG) / refG) * 100 : null;
+      return diff === null
+        ? "Daya hantar listriknya cocok dengan madu acuan. Tidak ada tanda campuran sirup gula."
+        : `Daya hantar listriknya hanya ${num(diff, 0)}% berbeda dari madu acuan. Tidak ada tanda campuran sirup gula.`;
+    }
+    case "CAMPURAN":
+      return `Terbaca sekitar ${num(m.syrup_pct)}% sirup gula. Ketelitian alat sekitar ±3% kadar sirup.`;
+    case "TIDAK_DIKENALI":
+      return "Daya hantarnya lebih rendah dari sirup murni, jadi di luar jangkauan kurva. Ini bukan bukti palsu; perlu uji laboratorium.";
+    case "ENCER":
+      return "Daya hantarnya jauh di atas madu acuan. Kemungkinan kadar airnya tinggi atau madu sudah diencerkan.";
+    case "PROBE_KERING":
+      return "Probe tidak tercelup saat pengukuran. Celupkan probe sampai batas lalu ulangi.";
+    case "CEK_PROBE":
+      return "Kedua elektroda terbaca tersambung. Periksa probe sebelum mengukur lagi.";
+    default:
+      return "";
+  }
+}
+
+function summary(list) {
+  if (list.length === 0) return "Belum ada pengujian hari ini. Celupkan probe ke sampel dan tekan tombol MULAI di alat.";
+  const asli = list.filter((m) => m.category === "ASLI");
+  const camp = list.filter((m) => m.category === "CAMPURAN");
+  const tdk = list.filter((m) => m.category === "TIDAK_DIKENALI");
+  const parts = [];
+  if (asli.length) parts.push(`${asli.map((m) => m.sample_name).slice(0, 2).join(" dan ")} cocok dengan madu acuan, tanpa tanda campuran sirup.`);
+  if (camp.length) parts.push(`${camp.length} sampel terbaca campuran, dengan kemurnian ${camp.slice(0, 3).map((m) => pct(m.purity_pct)).join(", ")}.`);
+  if (tdk.length) parts.push(`${tdk.length} sampel di luar jangkauan kurva, jadi alat menyarankan uji laboratorium.`);
+  return parts.join(" ") || `Ada ${list.length} pengujian hari ini.`;
 }
 
 export default function Dashboard() {
   const { isAdmin } = useAuth();
-  const [latest, setLatest] = useState([]);
-  const [today, setToday] = useState([]);
+  const [list, setList] = useState([]);
+  const [isToday, setIsToday] = useState(true);
+  const [selId, setSelId] = useState(null);
   const [calib, setCalib] = useState(null);
   const [device, setDevice] = useState(null);
   const [nextName, setNextName] = useState("");
@@ -38,16 +58,23 @@ export default function Dashboard() {
   const load = useCallback(async () => {
     const sb = supabase();
     try {
-    const [a, b, c, d] = await Promise.all([
-      sb.from("measurements").select("*").order("created_at", { ascending: false }).limit(5),
-      sb.from("measurements").select("*").gte("created_at", startOfTodayWIB()).order("created_at", { ascending: false }),
-      sb.from("calibration").select("*").eq("device_id", DEVICE_ID).maybeSingle(),
-      sb.from("devices").select("next_sample_name").eq("id", DEVICE_ID).maybeSingle(),
-    ]);
-    setLatest(a.data ?? []);
-    setToday(b.data ?? []);
-    setCalib(c.data ?? null);
-    setDevice(d.data ?? null);
+      const [today, c, d] = await Promise.all([
+        sb.from("measurements").select("*").gte("created_at", startOfTodayWIB()).order("created_at", { ascending: false }).limit(20),
+        sb.from("calibration").select("*").eq("device_id", DEVICE_ID).maybeSingle(),
+        sb.from("devices").select("next_sample_name").eq("id", DEVICE_ID).maybeSingle(),
+      ]);
+      let rows = today.data ?? [];
+      let todayFlag = true;
+      if (rows.length === 0) {
+        const recent = await sb.from("measurements").select("*").order("created_at", { ascending: false }).limit(5);
+        rows = recent.data ?? [];
+        todayFlag = false;
+      }
+      setList(rows);
+      setIsToday(todayFlag);
+      setCalib(c.data ?? null);
+      setDevice(d.data ?? null);
+      setSelId((prev) => (prev && rows.some((r) => r.id === prev) ? prev : rows[0]?.id ?? null));
     } finally {
       setLoading(false);
     }
@@ -58,7 +85,12 @@ export default function Dashboard() {
     const sb = supabase();
     const ch = sb
       .channel("dash")
-      .on("postgres_changes", { event: "*", schema: "public", table: "measurements" }, load)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "measurements" }, (payload) => {
+        setSelId(payload.new.id);
+        load();
+      })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "measurements" }, load)
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "measurements" }, load)
       .on("postgres_changes", { event: "*", schema: "public", table: "devices" }, load)
       .subscribe();
     return () => sb.removeChannel(ch);
@@ -73,145 +105,119 @@ export default function Dashboard() {
     load();
   }
 
-  const last = latest[0];
+  const sel = list.find((m) => m.id === selId) ?? list[0] ?? null;
+  const refG = calib?.curve?.find((c) => c.p === 0)?.g ?? null;
   const K = calib?.cell_k;
-  const counts = {
-    total: today.length,
-    asli: today.filter((m) => m.category === "ASLI").length,
-    camp: today.filter((m) => m.category === "CAMPURAN").length,
-    tdk: today.filter((m) => m.category === "TIDAK_DIKENALI").length,
-  };
-  const purity = last?.purity_pct ?? null;
-  const barColor = last?.category === "ASLI" ? "#2E9E57" : "#1F5FBF";
+  const look = sel ? CATEGORY[sel.category] : null;
+  const known = sel && (sel.category === "ASLI" || sel.category === "CAMPURAN") && sel.purity_pct !== null;
 
   return (
     <>
       <header className="page-head">
         <div>
-          <div className="muted" style={{ fontSize: 14 }}>{longDate()}</div>
-          <h1 className="title" style={{ marginTop: 4 }}>Dashboard</h1>
+          <h1 className="title">Hasil uji hari ini</h1>
+          <p className="lead">{longDate()}. Pilih sampel untuk melihat detailnya.</p>
         </div>
         <div className="actions no-print">
-          <Link href="/riwayat" className="btn btn-light">Lihat riwayat</Link>
-          <button className="btn btn-dark" onClick={() => window.print()}>Unduh laporan PDF</button>
+          <span className="glass row-center" style={{ minHeight: 44, padding: "0 16px", borderRadius: 999, fontSize: 14, fontWeight: 600 }}>
+            <span className="led on" />
+            Data masuk langsung dari alat
+          </span>
+          <button className="btn btn-honey" onClick={() => window.print()}>Unduh laporan</button>
         </div>
       </header>
 
-      <section className="grid-auto" style={{ "--min": "300px", "--gap": "24px" }}>
-        <div className="card" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-          {!last ? (
-            <div className="empty">{loading ? "Memuat data…" : "Belum ada hasil dari alat. Tekan MULAI di alat HONEST untuk pengujian pertama."}</div>
-          ) : (
-            <>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-                <div className="muted" style={{ fontSize: 14, fontWeight: 600 }}>Hasil terakhir · {time(last.created_at)}</div>
-                <span className={(CATEGORY[last.category]?.cls ?? "chip") + " chip-big"}>{CATEGORY_TITLE[last.category]}</span>
-              </div>
-              <div>
-                <div style={{ fontSize: 16, fontWeight: 600 }}>{last.sample_name}</div>
-                <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 6 }}>
-                  <span className="big-pct">{purity === null ? "–" : pct(purity)}</span>
-                  <span className="muted">kemurnian</span>
-                </div>
-              </div>
-              <div>
-                <div className="bar"><div style={{ width: `${Math.max(0, Math.min(100, purity ?? 0))}%`, background: barColor }} /></div>
-                <div className="muted" style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginTop: 6 }}>
-                  <span>0% (sirup)</span>
-                  <span>Batas asli ≥ {100 - (calib?.batas_asli ?? 3)}%</span>
-                  <span>100%</span>
-                </div>
-              </div>
-              <div className="grid-auto" style={{ "--min": "120px", "--gap": "12px" }}>
-                <div className="metric"><div className="stat-label" style={{ fontSize: 12 }}>Suhu madu</div><div className="metric-value">{num(last.temp_c)} °C</div></div>
-                <div className="metric"><div className="stat-label" style={{ fontSize: 12 }}>G25</div><div className="metric-value">{num(last.g25_us)} µS</div></div>
-                <div className="metric"><div className="stat-label" style={{ fontSize: 12 }}>Daya hantar jenis</div><div className="metric-value">{K && last.g25_us ? num(last.g25_us * K, 0) + " µS/cm" : "–"}</div></div>
-              </div>
-            </>
-          )}
-        </div>
-
-        <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
-            <h2>Posisi sampel hari ini pada kurva kalibrasi</h2>
-            <div className="muted" style={{ fontSize: 12 }}>G25 (µS) terhadap kadar sirup (%)</div>
+      <section className="glass" aria-label="Sampel terpilih" style={{ borderRadius: 32, padding: 28, display: "flex", flexWrap: "wrap", gap: 32, alignItems: "center" }}>
+        {!sel ? (
+          <div className="empty" style={{ width: "100%" }}>
+            {loading ? "Memuat data…" : "Belum ada hasil dari alat. Celupkan probe ke sampel dan tekan MULAI di alat HONEST."}
           </div>
-          <CurveChart
-            curve={calib?.curve ?? []}
-            samples={today.map((m) => ({ name: m.sample_name, g: m.g25_us, syrup: m.syrup_pct, category: m.category }))}
-          />
-          <div className="muted" style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 12 }}>
-            <span className="row-center"><span style={{ width: 16, height: 3, background: "#8A5000" }} />Kurva kalibrasi</span>
-            <span className="row-center"><span style={{ width: 10, height: 10, borderRadius: 5, background: "#2E9E57" }} />Asli</span>
-            <span className="row-center"><span style={{ width: 10, height: 10, borderRadius: 5, background: "#1F5FBF" }} />Campuran</span>
-            <span className="row-center"><span style={{ width: 10, height: 10, borderRadius: 5, border: "2px dashed #5A6472" }} />Tidak dikenali</span>
-          </div>
-        </div>
-      </section>
+        ) : (
+          <>
+            <div style={{ flex: "0 0 240px", margin: "0 auto", display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
+              <HoneyCell purity={sel.purity_pct} category={sel.category} />
+              <div className="muted small">Tinggi madu = persen kemurnian</div>
+            </div>
 
-      <section className="grid-auto" style={{ "--min": "180px" }}>
-        <div className="card card-tight"><div className="stat-label">Pengujian hari ini</div><div className="stat-value">{counts.total}</div></div>
-        <div className="card card-tight"><div className="stat-label" style={{ color: "#1D6B36", fontWeight: 600 }}>Madu asli</div><div className="stat-value">{counts.asli}</div></div>
-        <div className="card card-tight"><div className="stat-label" style={{ color: "#1F4F99", fontWeight: 600 }}>Madu campuran</div><div className="stat-value">{counts.camp}</div></div>
-        <div className="card card-tight"><div className="stat-label" style={{ fontWeight: 600 }}>Tidak dikenali</div><div className="stat-value">{counts.tdk}</div></div>
+            <div style={{ flex: "1 1 300px", minWidth: 0, display: "flex", flexDirection: "column", gap: 18 }}>
+              <div className="row-center" style={{ gap: 12, flexWrap: "wrap" }}>
+                <span className={look?.cls + " chip-big"}>{look?.label}</span>
+                <span className="muted" style={{ fontSize: 14 }}>Diuji pukul {time(sel.created_at)}</span>
+              </div>
+              <h2 className="display" style={{ fontWeight: 700, fontSize: 30, letterSpacing: "-0.01em" }}>{sel.sample_name}</h2>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
+                <span className="display" style={{ fontWeight: 800, fontSize: 104, lineHeight: 0.9, letterSpacing: "-0.04em", color: known ? "#FFF6EA" : "#CFC3B6" }}>
+                  {known ? pct(sel.purity_pct) : "?"}
+                </span>
+                <span className="muted">kemurnian</span>
+              </div>
+              <p style={{ margin: 0, maxWidth: "46ch", fontSize: 15, lineHeight: 1.6, color: "#E9DCCB" }}>{verdict(sel, refG)}</p>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "14px 0", borderTop: "1px solid rgba(255,225,180,0.14)", paddingTop: 16 }}>
+                <Metric label="Suhu" value={`${num(sel.temp_c)} °C${sel.temp_ok === false ? "*" : ""}`} />
+                <Metric label="G25" value={`${num(sel.g25_us)} µS`} border />
+                <Metric label="Daya hantar" value={K && sel.g25_us ? `${num(sel.g25_us * K, 0)} µS/cm` : "–"} />
+                <Metric label="Kadar sirup" value={sel.syrup_pct === null ? (sel.category === "TIDAK_DIKENALI" ? "di luar kurva" : "–") : `${num(sel.syrup_pct)}%`} border />
+              </div>
+            </div>
+
+            <div style={{ flex: "1 1 280px", minWidth: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "0 6px 6px" }}>
+                <h3 style={{ fontSize: 15, fontWeight: 700 }}>{isToday ? `${list.length} sampel hari ini` : "Pengujian terakhir"}</h3>
+                <Link href="/riwayat" style={{ fontSize: 13, fontWeight: 600 }}>Semua riwayat</Link>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 340, overflowY: "auto", paddingRight: 4 }}>
+                {list.map((m) => {
+                  const dot = m.category === "ASLI" ? "#7EE2B0" : m.category === "CAMPURAN" ? "#8EC5FF" : m.category === "ENCER" || m.category === "CEK_PROBE" ? "#FF9C8A" : "#CFC3B6";
+                  const k = (m.category === "ASLI" || m.category === "CAMPURAN") && m.purity_pct !== null;
+                  return (
+                    <button key={m.id} className="pick" aria-pressed={m.id === sel.id} onClick={() => setSelId(m.id)}>
+                      <span style={{ width: 10, height: 10, borderRadius: 5, flex: "0 0 10px", background: dot, boxShadow: `0 0 10px ${dot}` }} />
+                      <span style={{ flex: "1 1 auto", minWidth: 0 }}>
+                        <span style={{ display: "block", fontSize: 14, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{m.sample_name}</span>
+                        <span className="faint" style={{ display: "block", fontSize: 12, marginTop: 2 }}>{time(m.created_at)}, {CATEGORY[m.category]?.label}</span>
+                      </span>
+                      <span className="display" style={{ fontWeight: 700, fontSize: 18 }}>{k ? pct(m.purity_pct) : "?"}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </>
+        )}
       </section>
 
       <section className="flex-wrap">
-        <div className="card" style={{ flex: "2 1 560px", minWidth: 0, padding: "20px 20px 8px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, padding: "0 4px" }}>
-            <h2>Pengujian terbaru</h2>
-            <Link href="/riwayat" style={{ fontSize: 14, fontWeight: 600 }}>Semua riwayat</Link>
+        <div className="glass card" style={{ flex: "3 1 520px", minWidth: 0, paddingBottom: 16, display: "flex", flexDirection: "column", gap: 8 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 8 }}>
+            <h3>Letak sampel pada kurva kalibrasi</h3>
+            <span className="faint small">G25 (µS) terhadap kadar sirup</span>
           </div>
-          {latest.length === 0 ? (
-            <div className="empty">Belum ada data.</div>
-          ) : (
-            <div className="t-wrap">
-              <table className="t" style={{ minWidth: 620 }}>
-                <thead>
-                  <tr>
-                    <th scope="col">Jam</th>
-                    <th scope="col">Sampel</th>
-                    <th scope="col" className="r">Suhu</th>
-                    <th scope="col" className="r">G25 (µS)</th>
-                    <th scope="col" className="r">Kemurnian</th>
-                    <th scope="col">Hasil</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {latest.map((m) => (
-                    <tr key={m.id}>
-                      <td className="mono">{time(m.created_at)}</td>
-                      <th scope="row">{m.sample_name}</th>
-                      <td className="r">{num(m.temp_c)} °C</td>
-                      <td className="num">{num(m.g25_us)}</td>
-                      <td className="r" style={{ fontWeight: 700 }}>{pct(m.purity_pct)}</td>
-                      <td><span className={CATEGORY[m.category]?.cls}>{CATEGORY[m.category]?.label}</span></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <CurveChart curve={calib?.curve ?? []} selected={sel ? { g: sel.g25_us, syrup: sel.syrup_pct, category: sel.category } : null} />
         </div>
 
-        <div style={{ flex: "1 1 280px", display: "flex", flexDirection: "column", gap: 16 }}>
-          <div className="card card-dark" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <h2>Ringkasan hari ini</h2>
-            <p style={{ margin: 0, fontSize: 15, lineHeight: 1.6, color: "#DDE3EA" }}>{summary(today)}</p>
-            <Link href="/tanya-ai" className="btn btn-honey">Tanya AI tentang hasil ini</Link>
+        <div style={{ flex: "2 1 300px", display: "flex", flexDirection: "column", gap: 24 }}>
+          <div className="glass card" style={{ display: "flex", flexDirection: "column", gap: 14, flex: "1 1 auto" }}>
+            <div className="row-center" style={{ gap: 10 }}>
+              <span style={{ width: 36, height: 36, borderRadius: 12, display: "inline-flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(135deg, #FFD36E, #F0A02A)", color: "#2A1806" }}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" /></svg>
+              </span>
+              <h3>Ringkasan {isToday ? "hari ini" : "terakhir"}</h3>
+            </div>
+            <p style={{ margin: 0, fontSize: 15, lineHeight: 1.65, color: "#E9DCCB" }}>{summary(list)}</p>
+            <Link href="/tanya-ai" className="btn btn-glass" style={{ marginTop: "auto", borderRadius: 16 }}>Tanya lebih lanjut ke AI</Link>
           </div>
 
-          <div className="card no-print" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <h2>Nama sampel berikutnya</h2>
-            <p className="muted small" style={{ margin: 0 }}>
-              Hasil pengujian berikutnya dari alat akan memakai nama ini.
-              {device?.next_sample_name ? <> Sekarang: <b style={{ color: "#16202A" }}>{device.next_sample_name}</b></> : " Belum diisi; nama otomatis dipakai."}
+          <div className="glass card no-print" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <h3>Nama sampel berikutnya</h3>
+            <p className="muted small" style={{ margin: 0, lineHeight: 1.5 }}>
+              Hasil berikutnya dari alat akan memakai nama ini.{" "}
+              {device?.next_sample_name ? <>Sekarang: <b style={{ color: "#FFF6EA" }}>{device.next_sample_name}</b></> : "Kalau kosong, nama otomatis dipakai."}
             </p>
             {isAdmin ? (
               <form onSubmit={saveNextName} style={{ display: "flex", gap: 8 }}>
-                <label htmlFor="next" style={{ position: "absolute", left: -9999 }}>Nama sampel berikutnya</label>
+                <label htmlFor="next" className="sr-only">Nama sampel berikutnya</label>
                 <input id="next" className="input" value={nextName} onChange={(e) => setNextName(e.target.value)} placeholder="misal: Madu hutan Dumai" />
-                <button className="btn btn-dark" disabled={saving}>Simpan</button>
+                <button className="btn btn-honey" disabled={saving}>Simpan</button>
               </form>
             ) : (
               <Link href="/login" className="small">Masuk sebagai admin untuk mengisi</Link>
@@ -220,5 +226,14 @@ export default function Dashboard() {
         </div>
       </section>
     </>
+  );
+}
+
+function Metric({ label, value, border }) {
+  return (
+    <div style={border ? { paddingLeft: 16, borderLeft: "1px solid rgba(255,225,180,0.12)" } : { paddingRight: 12 }}>
+      <div className="faint" style={{ fontSize: 12 }}>{label}</div>
+      <div style={{ fontSize: 18, fontWeight: 700, marginTop: 4, whiteSpace: "nowrap" }}>{value}</div>
+    </div>
   );
 }

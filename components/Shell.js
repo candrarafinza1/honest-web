@@ -10,16 +10,31 @@ const AuthCtx = createContext({ user: null, isAdmin: false, ready: false });
 export const useAuth = () => useContext(AuthCtx);
 
 const NAV = [
-  { href: "/", label: "Dashboard" },
-  { href: "/riwayat", label: "Riwayat pengujian" },
-  { href: "/database", label: "Database madu" },
-  { href: "/tanya-ai", label: "Tanya AI" },
-  { href: "/pengaturan", label: "Pengaturan alat" },
+  { href: "/", label: "Dashboard", icon: "M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z" },
+  { href: "/riwayat", label: "Riwayat", icon: "M3 12a9 9 0 1 0 3-6.7M3 4v4h4M12 7v5l3 2" },
+  { href: "/database", label: "Database madu", icon: "M12 2l8 4.6v9.2L12 20.5 4 15.8V6.6z" },
+  { href: "/tanya-ai", label: "Tanya AI", icon: "M21 12a8 8 0 0 1-11.8 7L4 20.5l1.4-4.6A8 8 0 1 1 21 12z" },
+  { href: "/pengaturan", label: "Pengaturan alat", icon: "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4" },
 ];
 
 function online(lastSeen) {
   if (!lastSeen) return false;
   return Date.now() - new Date(lastSeen).getTime() < 15 * 60 * 1000;
+}
+
+export function HoneyLogo({ size = 40 }) {
+  return (
+    <svg width={size} height={size * 1.1} viewBox="0 0 40 44" aria-hidden="true">
+      <defs>
+        <linearGradient id="logo-h" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#FFD36E" />
+          <stop offset="1" stopColor="#E58A17" />
+        </linearGradient>
+      </defs>
+      <path d="M20 2 L37 12 L37 32 L20 42 L3 32 L3 12 Z" fill="url(#logo-h)" stroke="rgba(255,240,210,0.6)" strokeWidth="1" strokeLinejoin="round" />
+      <path d="M3 24 C 11 20, 16 28, 22 24 S 33 20, 37 24 L37 32 L20 42 L3 32 Z" fill="rgba(140,70,0,0.35)" />
+    </svg>
+  );
 }
 
 export default function Shell({ children }) {
@@ -70,56 +85,64 @@ export default function Shell({ children }) {
 
   return (
     <AuthCtx.Provider value={auth}>
+      <div className="backdrop" aria-hidden="true">
+        <div className="orb orb-1" />
+        <div className="orb orb-2" />
+        <div className="orb orb-3" />
+        <svg className="hexes">
+          <defs>
+            <pattern id="hexgrid" width="56" height="97" patternUnits="userSpaceOnUse">
+              <path d="M28 0 L56 16 L56 48.5 L28 64.5 L0 48.5 L0 16 Z M28 64.5 L28 97" fill="none" stroke="#FFE2B0" strokeWidth="1" />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#hexgrid)" />
+        </svg>
+      </div>
       <div className="layout">
-        <nav className="side" aria-label="Menu utama">
-          <div className="brand">
-            <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
-              <path d="M18 2 L32 10 L32 26 L18 34 L4 26 L4 10 Z" fill="#F2A93B" />
-              <path d="M13 12 V24 M23 12 V24 M13 18 H23" stroke="#16202A" strokeWidth="3" strokeLinecap="round" />
-            </svg>
+        <nav className="side glass" aria-label="Menu utama">
+          <Link href="/" className="brand">
+            <HoneyLogo />
             <div>
-              <div className="brand-name">HONEST</div>
-              <div className="brand-sub">Honey Electrical Sensing Tool</div>
+              <div className="brand-name">honest</div>
+              <div className="brand-sub">uji kemurnian madu</div>
             </div>
-          </div>
+          </Link>
           <div className="nav">
             {NAV.map((n) => {
               const active = n.href === "/" ? path === "/" : path.startsWith(n.href);
               return (
-                <Link key={n.href} href={n.href} className={active ? "nav-item active" : "nav-item"}>
-                  <span className="dot" />
+                <Link key={n.href} href={n.href} className={active ? "nav-item active" : "nav-item"} aria-current={active ? "page" : undefined}>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d={n.icon} />
+                  </svg>
                   <span>{n.label}</span>
                 </Link>
               );
             })}
           </div>
           <div className="device-box">
-            <div className="muted-light small">Alat terhubung</div>
-            <div className="mono">{device?.name ?? DEVICE_ID}</div>
-            <div className="row-center small">
-              <span className={isOnline ? "led on" : "led off"} />
-              <span>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+              <span style={{ fontWeight: 700, fontSize: 14 }}>{device?.name ?? DEVICE_ID}</span>
+              <span className="row-center" style={{ fontSize: 12, color: isOnline ? "#8EEBC0" : "#C9B9A6" }}>
+                <span className={isOnline ? "led on" : "led off"} />
                 {isOnline ? "Online" : "Offline"}
-                {device?.wifi_ssid ? " · " + device.wifi_ssid : ""}
               </span>
             </div>
-            <div className="muted-light small">
-              {device?.last_seen ? "Terakhir kirim data " + time(device.last_seen) : "Belum pernah mengirim data"}
+            <div className="faint" style={{ fontSize: 12, lineHeight: 1.5 }}>
+              {device?.last_seen
+                ? `${device?.wifi_ssid ? device.wifi_ssid + ", d" : "D"}ata terakhir masuk pukul ${time(device.last_seen)}`
+                : "Alat belum pernah mengirim data"}
             </div>
           </div>
-          <div className="login-box small">
+          <div className="login-box">
             {auth.user ? (
               <>
-                <div className="muted-light">{auth.user.email}</div>
-                <div className="muted-light">{auth.isAdmin ? "Admin" : "Belum terdaftar sebagai admin"}</div>
-                <button className="link-btn" onClick={() => supabase().auth.signOut()}>
-                  Keluar
-                </button>
+                <div className="muted" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{auth.user.email}</div>
+                <div className="faint">{auth.isAdmin ? "Admin" : "Belum terdaftar sebagai admin"}</div>
+                <button className="link-btn" onClick={() => supabase().auth.signOut()}>Keluar</button>
               </>
             ) : (
-              <Link href="/login" className="link-light">
-                Masuk sebagai admin
-              </Link>
+              <Link href="/login">Masuk sebagai admin</Link>
             )}
           </div>
         </nav>

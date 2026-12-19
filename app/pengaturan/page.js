@@ -79,14 +79,16 @@ export default function Pengaturan() {
 
   return (
     <>
-      <header>
+      <header className="page-head">
+        <div>
         <h1 className="title">Pengaturan alat</h1>
         <p className="lead">Status alat dan angka kalibrasi. Perubahan dikirim ke alat lewat WiFi, tanpa upload kode ulang.</p>
+        </div>
       </header>
 
-      <section className="card grid-auto" style={{ "--min": "180px", "--gap": "20px", padding: 20 }} aria-label="Status alat">
+      <section className="glass card grid-auto" style={{ "--min": "180px", "--gap": "20px", padding: 20 }} aria-label="Status alat">
         <div><div className="stat-label">Nama alat</div><div className="mono" style={{ fontSize: 18, fontWeight: 700, marginTop: 4 }}>{device?.name ?? DEVICE_ID}</div></div>
-        <div><div className="stat-label">Koneksi</div><div className="row-center" style={{ fontSize: 18, fontWeight: 700, marginTop: 4 }}><span className="led" style={{ background: online ? "#2E9E57" : "#8A94A1" }} />{online ? "Online" : "Offline"}</div></div>
+        <div><div className="stat-label">Koneksi</div><div className="row-center" style={{ fontSize: 18, fontWeight: 700, marginTop: 4 }}><span className={online ? "led on" : "led off"} />{online ? "Online" : "Offline"}</div></div>
         <div><div className="stat-label">Jaringan WiFi</div><div style={{ fontSize: 18, fontWeight: 700, marginTop: 4 }}>{device?.wifi_ssid ?? "–"}</div></div>
         <div><div className="stat-label">Versi program</div><div className="mono" style={{ fontSize: 18, fontWeight: 700, marginTop: 4 }}>{device?.firmware ?? "–"}</div></div>
         <div><div className="stat-label">Terakhir terlihat</div><div style={{ fontSize: 16, fontWeight: 700, marginTop: 4 }}>{device?.last_seen ? dateTime(device.last_seen) : "Belum pernah"}</div></div>
@@ -96,7 +98,7 @@ export default function Pengaturan() {
 
       <form onSubmit={save} style={{ display: "flex", flexDirection: "column", gap: 24 }}>
         <div className="flex-wrap">
-          <section className="card" style={{ flex: "3 1 480px", minWidth: 0, padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
+          <section className="glass card" style={{ flex: "3 1 480px", minWidth: 0, padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
             <div>
               <h2>Kurva kalibrasi</h2>
               <p className="muted small" style={{ margin: "4px 0 0" }}>Isi rata-rata G25 dari 3 ulangan tiap sampel campuran. Versi aktif: {calib?.version ?? "–"}.</p>
@@ -108,7 +110,7 @@ export default function Pengaturan() {
                     <th scope="col">Titik</th>
                     <th scope="col">Kadar sirup (%)</th>
                     <th scope="col">G25 rata-rata (µS)</th>
-                    {!ro && <th scope="col"><span style={{ position: "absolute", left: -9999 }}>Hapus</span></th>}
+                    {!ro && <th scope="col"><span className="sr-only">Hapus</span></th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -126,13 +128,13 @@ export default function Pengaturan() {
               </table>
             </div>
             {!ro && (
-              <button type="button" className="btn btn-light btn-sm" style={{ alignSelf: "flex-start", borderStyle: "dashed" }} onClick={() => setPoints([...points, { p: "", g: "" }])}>
+              <button type="button" className="btn btn-glass btn-sm" style={{ alignSelf: "flex-start", borderStyle: "dashed" }} onClick={() => setPoints([...points, { p: "", g: "" }])}>
                 + Tambah titik (misal 10% atau 30%)
               </button>
             )}
           </section>
 
-          <section className="card" style={{ flex: "2 1 320px", padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
+          <section className="glass card" style={{ flex: "2 1 320px", padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
             <h2>Batas dan konstanta</h2>
             <label className="field">Batas madu asli (kadar sirup maksimal, %)
               <input className="input" value={asli} readOnly={ro} onChange={(e) => setAsli(e.target.value)} />
@@ -146,7 +148,7 @@ export default function Pengaturan() {
             <div className="muted small" style={{ lineHeight: 1.5 }}>
               K = 147 ÷ G25 larutan KCl 0,001 M. Terakhir dicek: {calib?.kcl_checked_at ? dateTime(calib.kcl_checked_at) : "belum pernah"}.
             </div>
-            {!ro && <button type="button" className="btn btn-light btn-sm" style={{ alignSelf: "flex-start" }} onClick={kclDone}>Tandai: KCl sudah dicek hari ini</button>}
+            {!ro && <button type="button" className="btn btn-glass btn-sm" style={{ alignSelf: "flex-start" }} onClick={kclDone}>Tandai: KCl sudah dicek hari ini</button>}
           </section>
         </div>
 
@@ -155,8 +157,8 @@ export default function Pengaturan() {
 
         {!ro && (
           <div className="actions" style={{ alignItems: "center" }}>
-            <button className="btn btn-dark">Simpan dan kirim ke alat</button>
-            <button type="button" className="btn btn-light" onClick={load}>Batalkan perubahan</button>
+            <button className="btn btn-honey">Simpan dan kirim ke alat</button>
+            <button type="button" className="btn btn-glass" onClick={load}>Batalkan perubahan</button>
           </div>
         )}
       </form>

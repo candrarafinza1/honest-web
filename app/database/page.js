@@ -83,20 +83,20 @@ export default function DatabaseMadu() {
         </div>
       </header>
 
-      <section className="card" style={{ display: "flex", flexDirection: "column", gap: 12, padding: 20 }}>
+      <section className="glass card" style={{ display: "flex", flexDirection: "column", gap: 12, padding: 20 }}>
         <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
           <h2>Target pengumpulan data</h2>
           <span className="muted" style={{ fontSize: 14 }}>
-            <b style={{ color: "#16202A" }}>{filled} dari {TARGET_TYPES} jenis</b> · {totalMeas} dari {totalTarget} pengukuran
+            <b style={{ color: "#FFF6EA" }}>{filled} dari {TARGET_TYPES} jenis</b> · {totalMeas} dari {totalTarget} pengukuran
           </span>
         </div>
-        <div className="bar"><div style={{ width: `${Math.min(100, (totalMeas / totalTarget) * 100)}%`, background: "#F2A93B" }} /></div>
+        <div className="minibar" style={{ height: 10, borderRadius: 5 }}><div style={{ width: `${Math.min(100, (totalMeas / totalTarget) * 100)}%`, transition: "width 1.2s cubic-bezier(.22,.9,.24,1)" }} /></div>
         <p className="muted" style={{ margin: 0, fontSize: 14 }}>Target: minimal 5 jenis madu asli, masing-masing 10 pengukuran dari lebih dari satu botol.</p>
       </section>
 
       {msg && <div className="notice" role="status">{msg}</div>}
 
-      <section className="card" style={{ padding: 0, overflow: "hidden" }}>
+      <section className="glass card" style={{ padding: 0, overflow: "hidden" }}>
         {refs.length === 0 ? (
           <div className="empty">{loading ? "Memuat data…" : "Belum ada madu acuan."}</div>
         ) : (
@@ -133,7 +133,7 @@ export default function DatabaseMadu() {
                           {waiting ? (
                             <span className="chip chip-campuran">Menunggu MULAI</span>
                           ) : (
-                            <button className="btn btn-light btn-sm" onClick={() => record(r)}>Rekam ke baris ini</button>
+                            <button className="btn btn-glass btn-sm" onClick={() => record(r)}>Rekam ke baris ini</button>
                           )}
                         </td>
                       )}
@@ -147,7 +147,7 @@ export default function DatabaseMadu() {
       </section>
 
       {isAdmin ? (
-        <form className="card" onSubmit={addRef} style={{ display: "flex", flexDirection: "column", gap: 14, padding: 20 }}>
+        <form className="glass card" onSubmit={addRef} style={{ display: "flex", flexDirection: "column", gap: 14, padding: 20 }}>
           <h2>Tambah madu acuan</h2>
           <div className="grid-auto" style={{ "--min": "200px" }}>
             <label className="field">Nama madu<input className="input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="misal: Madu kelengkeng" /></label>
@@ -155,16 +155,16 @@ export default function DatabaseMadu() {
             <label className="field">Sumber bunga<input className="input" value={form.flower} onChange={(e) => setForm({ ...form, flower: e.target.value })} placeholder="misal: Kelengkeng" /></label>
             <label className="field">Kadar air (%)<input className="input" inputMode="decimal" value={form.moisture_pct} onChange={(e) => setForm({ ...form, moisture_pct: e.target.value })} placeholder="opsional" /></label>
           </div>
-          <button className="btn btn-dark" style={{ alignSelf: "flex-start" }}>Simpan madu acuan</button>
+          <button className="btn btn-honey" style={{ alignSelf: "flex-start" }}>Simpan madu acuan</button>
         </form>
       ) : (
         <div className="notice">Untuk menambah madu acuan dan merekam pengukuran ke barisnya, <Link href="/login">masuk sebagai admin</Link>.</div>
       )}
 
       <section className="grid-auto">
-        <div className="card card-tight"><b>1. Pastikan asli</b><p className="muted small" style={{ margin: "6px 0 0", lineHeight: 1.5 }}>Beli langsung dari peternak atau ambil dari sarang, catat tanggal dan lokasinya.</p></div>
-        <div className="card card-tight"><b>2. Ukur 10 kali</b><p className="muted small" style={{ margin: "6px 0 0", lineHeight: 1.5 }}>Klik "Rekam ke baris ini", lalu tekan MULAI di alat. Ulangi untuk setiap pengukuran.</p></div>
-        <div className="card card-tight"><b>3. Lengkapi kadar air</b><p className="muted small" style={{ margin: "6px 0 0", lineHeight: 1.5 }}>Kalau ada refraktometer, isi kadar airnya sebagai ciri tambahan.</p></div>
+        <div className="glass card-tight"><b>1. Pastikan asli</b><p className="muted small" style={{ margin: "6px 0 0", lineHeight: 1.5 }}>Beli langsung dari peternak atau ambil dari sarang, catat tanggal dan lokasinya.</p></div>
+        <div className="glass card-tight"><b>2. Ukur 10 kali</b><p className="muted small" style={{ margin: "6px 0 0", lineHeight: 1.5 }}>Klik "Rekam ke baris ini", lalu tekan MULAI di alat. Ulangi untuk setiap pengukuran.</p></div>
+        <div className="glass card-tight"><b>3. Lengkapi kadar air</b><p className="muted small" style={{ margin: "6px 0 0", lineHeight: 1.5 }}>Kalau ada refraktometer, isi kadar airnya sebagai ciri tambahan.</p></div>
       </section>
     </>
   );
