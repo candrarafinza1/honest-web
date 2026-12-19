@@ -67,6 +67,14 @@ const fillY = (p) => 276 - p * 2.36;
 export default function Intro({ onDone, withSound = false, onSoundRequest, hasClips = false }) {
   const root = useRef(null);
   const stage = useRef(null);
+  const clipsRef = useRef(hasClips);
+  clipsRef.current = hasClips;
+
+  // Tombol suara muncul kalau ada rekaman atau suara bahasa Indonesia di browser
+  useEffect(() => {
+    const btn = root.current?.querySelector(".intro-sound");
+    if (btn) btn.hidden = withSound || !(hasClips || pilihSuara());
+  }, [hasClips, withSound]);
 
   useEffect(() => {
     const el = root.current;
@@ -184,7 +192,7 @@ export default function Intro({ onDone, withSound = false, onSoundRequest, hasCl
     // Kalau file rekaman /intro/narasi-1.mp3 ... narasi-5.mp3 ada, itu yang dipakai.
     // Kalau tidak ada, pakai pengisi suara bawaan browser.
     const synth = typeof window !== "undefined" ? window.speechSynthesis : null;
-    const clips = withSound && hasClips ? NARASI.map((_, i) => new Audio(`/intro/narasi-${i + 1}.mp3`)) : [];
+    const clips = withSound && clipsRef.current ? NARASI.map((_, i) => new Audio(`/intro/narasi-${i + 1}.mp3`)) : [];
     clips.forEach((a) => (a.preload = "auto"));
     if (clips.length) {
       NARASI.forEach(({ at }, i) => tl.call(() => clips[i].play().catch(() => {}), null, at));
@@ -207,7 +215,7 @@ export default function Intro({ onDone, withSound = false, onSoundRequest, hasCl
     // Tombol suara disembunyikan kalau browser tidak punya suara bahasa Indonesia
     const soundBtn = q(".intro-sound");
     const cekSuara = () => {
-      if (soundBtn) soundBtn.hidden = withSound || !(hasClips || pilihSuara());
+      if (soundBtn) soundBtn.hidden = withSound || !(clipsRef.current || pilihSuara());
     };
     cekSuara();
     synth?.addEventListener?.("voiceschanged", cekSuara);
@@ -298,7 +306,7 @@ export default function Intro({ onDone, withSound = false, onSoundRequest, hasCl
       removeEventListener("keydown", onKey);
       document.documentElement.classList.remove("intro-on", "intro-reveal");
     };
-  }, [onDone, withSound, onSoundRequest, hasClips]);
+  }, [onDone, withSound, onSoundRequest]);
 
   return (
     <div ref={root} className="intro" role="dialog" aria-modal="true" aria-label="Animasi pembuka HONEST">
