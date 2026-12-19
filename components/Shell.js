@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { supabase, DEVICE_ID } from "@/lib/supabase";
 import { time } from "@/lib/format";
+
+const Intro = dynamic(() => import("@/components/Intro"), { ssr: false });
 
 const AuthCtx = createContext({ user: null, isAdmin: false, ready: false });
 export const useAuth = () => useContext(AuthCtx);
@@ -39,6 +42,8 @@ export function HoneyLogo({ size = 40 }) {
 
 export default function Shell({ children }) {
   const path = usePathname();
+  const router = useRouter();
+  const [showIntro, setShowIntro] = useState(false);
   const [auth, setAuth] = useState({ user: null, isAdmin: false, ready: false });
   const [device, setDevice] = useState(null);
 
@@ -83,6 +88,24 @@ export default function Shell({ children }) {
 
   const isOnline = online(device?.last_seen);
 
+  useEffect(() => {
+    if (document.documentElement.classList.contains("intro-on")) setShowIntro(true);
+  }, []);
+
+  const endIntro = useCallback(() => {
+    try {
+      localStorage.setItem("honest-intro-seen", "1");
+    } catch {}
+    document.documentElement.classList.remove("intro-on", "intro-reveal");
+    setShowIntro(false);
+  }, []);
+
+  function replayIntro() {
+    if (path !== "/") router.push("/");
+    document.documentElement.classList.add("intro-on");
+    setShowIntro(true);
+  }
+
   return (
     <AuthCtx.Provider value={auth}>
       <div className="backdrop" aria-hidden="true">
@@ -98,6 +121,7 @@ export default function Shell({ children }) {
           <rect width="100%" height="100%" fill="url(#hexgrid)" />
         </svg>
       </div>
+      {showIntro && <Intro onDone={endIntro} />}
       <div className="layout">
         <nav className="side glass" aria-label="Menu utama">
           <Link href="/" className="brand">
@@ -135,6 +159,7 @@ export default function Shell({ children }) {
             </div>
           </div>
           <div className="login-box">
+            <button type="button" className="link-btn" onClick={replayIntro} style={{ marginBottom: 6 }}>Putar intro</button>
             {auth.user ? (
               <>
                 <div className="muted" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{auth.user.email}</div>

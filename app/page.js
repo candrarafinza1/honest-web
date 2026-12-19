@@ -135,7 +135,9 @@ export default function Dashboard() {
         ) : (
           <>
             <div style={{ flex: "0 0 240px", margin: "0 auto", display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
-              <HoneyCell purity={sel.purity_pct} category={sel.category} />
+              <div id="hero-cell" style={{ width: 240, lineHeight: 0 }}>
+                <HoneyCell purity={sel.purity_pct} category={sel.category} />
+              </div>
               <div className="muted small">Tinggi madu = persen kemurnian</div>
             </div>
 
