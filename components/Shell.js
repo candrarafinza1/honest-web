@@ -45,6 +45,13 @@ export default function Shell({ children }) {
   const router = useRouter();
   const [showIntro, setShowIntro] = useState(false);
   const [introRun, setIntroRun] = useState({ key: 0, sound: false });
+  const [hasClips, setHasClips] = useState(false);
+
+  useEffect(() => {
+    fetch("/intro/narasi-1.mp3", { method: "HEAD" })
+      .then((r) => setHasClips(r.ok))
+      .catch(() => setHasClips(false));
+  }, []);
   const [auth, setAuth] = useState({ user: null, isAdmin: false, ready: false });
   const [device, setDevice] = useState(null);
 
@@ -126,7 +133,7 @@ export default function Shell({ children }) {
           <rect width="100%" height="100%" fill="url(#hexgrid)" />
         </svg>
       </div>
-      {showIntro && <Intro key={introRun.key} withSound={introRun.sound} onDone={endIntro} onSoundRequest={introWithSound} />}
+      {showIntro && <Intro key={introRun.key} withSound={introRun.sound} onDone={endIntro} onSoundRequest={introWithSound} hasClips={hasClips} />}
       <div className="layout">
         <nav className="side glass" aria-label="Menu utama">
           <Link href="/" className="brand">
