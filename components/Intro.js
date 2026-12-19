@@ -25,10 +25,46 @@ function curvePath() {
 }
 const CURVE = curvePath();
 
+// Narasi: waktu mulai (detik) disesuaikan dengan babak animasi
+const NARASI = [
+  { at: 0.3, text: "Selamat datang. Madu di pasaran sering dicampur sirup gula. Lalu, bagaimana membedakan yang asli?" },
+  { at: 4.9, text: "Honest mengukur daya hantar listrik madu, dengan arus bolak-balik kecil, dan suhunya ikut dikoreksi." },
+  { at: 10.6, text: "Makin banyak sirup, makin kecil daya hantarnya. Dari kurva kalibrasi, kemurnian madu dihitung." },
+  { at: 17.5, text: "Hasilnya cepat, tanpa bahan kimia, dan langsung tersimpan di web." },
+  { at: 22.1, text: "Honest. Jujur menilai madu." },
+];
+
+function pilihSuara() {
+  if (typeof window === "undefined" || !window.speechSynthesis) return null;
+  const voices = window.speechSynthesis.getVoices().filter((v) => /^id([-_]|$)/i.test(v.lang));
+  if (voices.length === 0) return null;
+  const skor = (v) => (/natural/i.test(v.name) ? 4 : 0) + (/online/i.test(v.name) ? 2 : 0) + (/google/i.test(v.name) ? 2 : 0) + (/gadis|ardi|andika/i.test(v.name) ? 1 : 0);
+  return voices.sort((a, b) => skor(b) - skor(a))[0];
+}
+
+function bunyiTetes() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new Ctx();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(1100, ctx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(260, ctx.currentTime + 0.18);
+    g.gain.setValueAtTime(0.0001, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
+    o.connect(g).connect(ctx.destination);
+    o.start();
+    o.stop(ctx.currentTime + 0.4);
+    setTimeout(() => ctx.close(), 600);
+  } catch {}
+}
+
 const place = (cx, cy, s) => ({ x: cx - 130 * s, y: cy - 150 * s, scale: s });
 const fillY = (p) => 276 - p * 2.36;
 
-export default function Intro({ onDone }) {
+export default function Intro({ onDone, withSound = false, onSoundRequest }) {
   const root = useRef(null);
   const stage = useRef(null);
 
@@ -144,11 +180,37 @@ export default function Intro({ onDone }) {
       .fromTo(q("#i-word"), { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.9 }, 22.2)
       .call(() => finish(), null, 24.0);
 
+    // Suara: hanya kalau pengunjung memilih "Putar dengan suara"
+    const synth = typeof window !== "undefined" ? window.speechSynthesis : null;
+    if (withSound && synth) {
+      const voice = pilihSuara();
+      NARASI.forEach(({ at, text }) => {
+        tl.call(() => {
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = voice?.lang || "id-ID";
+          if (voice) u.voice = voice;
+          u.rate = 1.06;
+          u.pitch = 1;
+          synth.speak(u);
+        }, null, at);
+      });
+      tl.call(bunyiTetes, null, 1.2);
+    }
+
+    // Tombol suara disembunyikan kalau browser tidak punya suara bahasa Indonesia
+    const soundBtn = q(".intro-sound");
+    const cekSuara = () => {
+      if (soundBtn) soundBtn.hidden = withSound || !pilihSuara();
+    };
+    cekSuara();
+    synth?.addEventListener?.("voiceschanged", cekSuara);
+
     let finished = false;
     function finish() {
       if (finished) return;
       finished = true;
       tl.pause();
+      if (!withSound || tl.time() < 22) synth?.cancel();
       // Semua teks scene hilang, sel madu tetap
       gsap.to(qa(".intro-cap, .intro-pill, .intro-b, #i-word, #i-counter, #i-graph, .intro-ctl, .intro-bar"), { opacity: 0, duration: 0.4 });
       gsap.to(q("#i-probe"), { y: -560, duration: 0.4 });
@@ -201,17 +263,29 @@ export default function Intro({ onDone }) {
     }
 
     q(".intro-skip").addEventListener("click", finish);
+    soundBtn?.addEventListener("click", () => {
+      // Membuka izin suara lewat klik, lalu intro diputar ulang dengan narasi
+      try {
+        synth.cancel();
+        const u = new SpeechSynthesisUtterance(" ");
+        u.volume = 0;
+        synth.speak(u);
+      } catch {}
+      onSoundRequest?.();
+    });
     const onKey = (e) => e.key === "Escape" && finish();
     addEventListener("keydown", onKey);
 
     return () => {
       tl.kill();
+      if (!finished) synth?.cancel();
+      synth?.removeEventListener?.("voiceschanged", cekSuara);
       waves.forEach((w) => w.kill());
       removeEventListener("resize", fit);
       removeEventListener("keydown", onKey);
       document.documentElement.classList.remove("intro-on", "intro-reveal");
     };
-  }, [onDone]);
+  }, [onDone, withSound, onSoundRequest]);
 
   return (
     <div ref={root} className="intro" role="dialog" aria-modal="true" aria-label="Animasi pembuka HONEST">
@@ -315,6 +389,10 @@ export default function Intro({ onDone }) {
       </div>
 
       <div className="intro-ctl">
+        <button type="button" className="btn btn-honey intro-sound" hidden>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /></svg>
+          Putar dengan suara
+        </button>
         <button type="button" className="btn btn-glass intro-skip">Lewati</button>
       </div>
       <div className="intro-bar" />

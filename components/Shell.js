@@ -44,6 +44,7 @@ export default function Shell({ children }) {
   const path = usePathname();
   const router = useRouter();
   const [showIntro, setShowIntro] = useState(false);
+  const [introRun, setIntroRun] = useState({ key: 0, sound: false });
   const [auth, setAuth] = useState({ user: null, isAdmin: false, ready: false });
   const [device, setDevice] = useState(null);
 
@@ -95,6 +96,13 @@ export default function Shell({ children }) {
   const endIntro = useCallback(() => {
     document.documentElement.classList.remove("intro-on", "intro-reveal");
     setShowIntro(false);
+    setIntroRun((r) => ({ key: r.key + 1, sound: false }));
+  }, []);
+
+  const introWithSound = useCallback(() => {
+    document.documentElement.classList.remove("intro-reveal");
+    document.documentElement.classList.add("intro-on");
+    setIntroRun((r) => ({ key: r.key + 1, sound: true }));
   }, []);
 
   function replayIntro() {
@@ -118,7 +126,7 @@ export default function Shell({ children }) {
           <rect width="100%" height="100%" fill="url(#hexgrid)" />
         </svg>
       </div>
-      {showIntro && <Intro onDone={endIntro} />}
+      {showIntro && <Intro key={introRun.key} withSound={introRun.sound} onDone={endIntro} onSoundRequest={introWithSound} />}
       <div className="layout">
         <nav className="side glass" aria-label="Menu utama">
           <Link href="/" className="brand">

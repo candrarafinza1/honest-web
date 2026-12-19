@@ -231,6 +231,7 @@ html.intro-reveal .main > *:nth-child(4) { animation-delay: 0.24s; }
 .intro-word { left: 0; width: 1440px; top: 560px; text-align: center; opacity: 0; }
 .intro-word .n { font-family: "Bricolage Grotesque", sans-serif; font-weight: 800; font-size: 112px; line-height: 1; letter-spacing: -0.03em; }
 .intro-word .t { margin-top: 10px; font-size: 20px; color: var(--muted); }
-.intro-ctl { position: absolute; right: 24px; top: 24px; z-index: 2; }
+.intro-ctl { position: absolute; right: 24px; top: 24px; z-index: 2; display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 .intro-bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: linear-gradient(90deg, var(--honey-2), var(--honey-1)); box-shadow: 0 0 12px rgba(255, 211, 110, 0.8); }
 @media (prefers-reduced-motion: reduce) { html.intro-reveal .side, html.intro-reveal .main > * { animation: none; } }
+.intro-ctl [hidden] { display: none; }
