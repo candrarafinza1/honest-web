@@ -93,9 +93,6 @@ export default function Shell({ children }) {
   }, []);
 
   const endIntro = useCallback(() => {
-    try {
-      localStorage.setItem("honest-intro-seen", "1");
-    } catch {}
     document.documentElement.classList.remove("intro-on", "intro-reveal");
     setShowIntro(false);
   }, []);
